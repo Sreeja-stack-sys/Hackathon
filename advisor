@@ -1,0 +1,554 @@
+"use client";
+
+import { useState, useRef, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Send } from "lucide-react";
+import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from "recharts";
+
+type Message = {
+  id: string;
+  text: string;
+  sender: "user" | "ai";
+  timestamp: Date;
+};
+
+type SalaryBreakdown = {
+  essentials: number;
+  housing: number;
+  transportation: number;
+  food: number;
+  entertainment: number;
+  savings: number;
+  investments: number;
+  debt: number;
+  education: number;
+};
+
+type ChartData = {
+  name: string;
+  value: number;
+  color: string;
+  percentage: number;
+};
+
+const COLORS = [
+  "#3b82f6", // blue
+  "#10b981", // green
+  "#f59e0b", // amber
+  "#ef4444", // red
+  "#8b5cf6", // purple
+  "#06b6d4", // cyan
+  "#6366f1", // indigo
+  "#ec4899", // pink
+  "#f97316", // orange
+];
+
+const INITIAL_AI_MESSAGE = "Hello! I'm your financial advisor. Please enter your monthly salary and I'll help you manage it effectively with detailed breakdowns and visualizations. You can also ask me any financial questions!";
+
+export default function FinancialAdvisorChatbot() {
+  const [messages, setMessages] = useState<Message[]>([
+    {
+      id: "1",
+      text: INITIAL_AI_MESSAGE,
+      sender: "ai",
+      timestamp: new Date(),
+    }
+  ]);
+  const [inputValue, setInputValue] = useState("");
+  const [salary, setSalary] = useState<number | null>(null);
+  const [breakdown, setBreakdown] = useState<SalaryBreakdown | null>(null);
+  const [chartData, setChartData] = useState<ChartData[]>([]);
+  const messagesEndRef = useRef<null | HTMLDivElement>(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  const handleSend = () => {
+    if (!inputValue.trim()) return;
+
+    const newUserMessage: Message = {
+      id: Date.now().toString(),
+      text: inputValue,
+      sender: "user",
+      timestamp: new Date(),
+    };
+
+    setMessages((prev) => [...prev, newUserMessage]);
+    setInputValue("");
+
+    // Process the input
+    setTimeout(() => {
+      processUserInput(inputValue);
+    }, 500);
+  };
+
+  const processUserInput = (input: string) => {
+    // Check if input is a salary amount
+    const salaryValue = parseFloat(input.replace(/[^0-9.]/g, ''));
+    
+    if (!isNaN(salaryValue) && salaryValue > 0) {
+      processSalaryInput(salaryValue);
+    } else {
+      // Handle general financial questions
+      processGeneralQuestion(input);
+    }
+  };
+
+  const processSalaryInput = (salaryValue: number) => {
+    setSalary(salaryValue);
+    
+    // Calculate detailed breakdown
+    const newBreakdown = {
+      essentials: salaryValue * 0.15,      // 15% - Essentials (utilities, insurance, etc.)
+      housing: salaryValue * 0.25,         // 25% - Housing (rent/mortgage)
+      transportation: salaryValue * 0.10,  // 10% - Transportation
+      food: salaryValue * 0.10,            // 10% - Food
+      entertainment: salaryValue * 0.05,   // 5% - Entertainment
+      savings: salaryValue * 0.15,         // 15% - Savings
+      investments: salaryValue * 0.10,     // 10% - Investments
+      debt: salaryValue * 0.05,            // 5% - Debt repayment
+      education: salaryValue * 0.05,       // 5% - Education/personal development
+    };
+    
+    setBreakdown(newBreakdown);
+    
+    // Prepare chart data
+    const data: ChartData[] = [
+      { name: "Housing", value: newBreakdown.housing, color: COLORS[0], percentage: 25 },
+      { name: "Essentials", value: newBreakdown.essentials, color: COLORS[1], percentage: 15 },
+      { name: "Transportation", value: newBreakdown.transportation, color: COLORS[2], percentage: 10 },
+      { name: "Food", value: newBreakdown.food, color: COLORS[3], percentage: 10 },
+      { name: "Entertainment", value: newBreakdown.entertainment, color: COLORS[4], percentage: 5 },
+      { name: "Savings", value: newBreakdown.savings, color: COLORS[5], percentage: 15 },
+      { name: "Investments", value: newBreakdown.investments, color: COLORS[6], percentage: 10 },
+      { name: "Debt", value: newBreakdown.debt, color: COLORS[7], percentage: 5 },
+      { name: "Education", value: newBreakdown.education, color: COLORS[8], percentage: 5 },
+    ];
+    
+    setChartData(data);
+    
+    const aiResponse = `Based on your salary of $${salaryValue.toFixed(2)}, here's a detailed allocation plan with visual breakdowns:
+    
+🏠 Housing: $${newBreakdown.housing.toFixed(2)} (25%)
+🛒 Essentials: $${newBreakdown.essentials.toFixed(2)} (15%)
+🚗 Transportation: $${newBreakdown.transportation.toFixed(2)} (10%)
+🍽️ Food: $${newBreakdown.food.toFixed(2)} (10%)
+🎬 Entertainment: $${newBreakdown.entertainment.toFixed(2)} (5%)
+💰 Savings: $${newBreakdown.savings.toFixed(2)} (15%)
+📈 Investments: $${newBreakdown.investments.toFixed(2)} (10%)
+💳 Debt Repayment: $${newBreakdown.debt.toFixed(2)} (5%)
+📚 Education: $${newBreakdown.education.toFixed(2)} (5%)
+
+Check out the visualizations below for a better understanding of your financial allocation. You can ask me more questions about any of these categories!`;
+    
+    const newAiMessage: Message = {
+      id: Date.now().toString(),
+      text: aiResponse,
+      sender: "ai",
+      timestamp: new Date(),
+    };
+    
+    setMessages((prev) => [...prev, newAiMessage]);
+  };
+
+  const processGeneralQuestion = (question: string) => {
+    let aiResponse = "";
+    
+    // Simple keyword-based responses
+    if (question.toLowerCase().includes("saving") || question.toLowerCase().includes("save")) {
+      aiResponse = "Here are some effective saving strategies:\n\n" +
+        "1. **Pay yourself first**: Automate transfers to savings accounts\n" +
+        "2. **Emergency fund**: Aim for 3-6 months of expenses\n" +
+        "3. **High-yield savings**: Use accounts with better interest rates\n" +
+        "4. **Cut subscriptions**: Review and cancel unused services\n" +
+        "5. **Meal planning**: Reduce food waste and dining costs";
+    } else if (question.toLowerCase().includes("invest") || question.toLowerCase().includes("investment")) {
+      aiResponse = "Investment options for beginners:\n\n" +
+        "1. **Index funds**: Low-cost, diversified investments\n" +
+        "2. **401(k) matching**: Take full advantage of employer matching\n" +
+        "3. **Roth IRA**: Tax-free growth for retirement\n" +
+        "4. **ETFs**: Exchange-traded funds for diversification\n" +
+        "5. **Robo-advisors**: Automated investment management\n\n" +
+        "Remember to start with an emergency fund before investing!";
+    } else if (question.toLowerCase().includes("debt") || question.toLowerCase().includes("credit")) {
+      aiResponse = "Debt management strategies:\n\n" +
+        "1. **Debt avalanche**: Pay minimums on all debts, extra on highest interest\n" +
+        "2. **Debt snowball**: Pay minimums on all debts, extra on smallest balance\n" +
+        "3. **Consolidation**: Combine debts into a single lower-interest loan\n" +
+        "4. **Negotiation**: Contact creditors for better terms\n" +
+        "5. **Avoid new debt**: Stop using credit cards while paying off debt";
+    } else if (question.toLowerCase().includes("budget") || question.toLowerCase().includes("plan")) {
+      aiResponse = "Budgeting tips:\n\n" +
+        "1. **Track expenses**: Use apps to see where your money goes\n" +
+        "2. **50/30/20 rule**: 50% needs, 30% wants, 20% savings\n" +
+        "3. **Zero-based budgeting**: Assign every dollar a purpose\n" +
+        "4. **Monthly reviews**: Adjust your budget based on spending patterns\n" +
+        "5. **Set goals**: Define short and long-term financial objectives";
+    } else if (question.toLowerCase().includes("student") || question.toLowerCase().includes("college")) {
+      aiResponse = "Financial tips for students:\n\n" +
+        "1. **Student discounts**: Always ask for student pricing\n" +
+        "2. **Textbook savings**: Rent or buy used books\n" +
+        "3. **Part-time work**: Balance work with studies\n" +
+        "4. **Meal prep**: Save money on food\n" +
+        "5. **Free resources**: Use campus facilities and events\n" +
+        "6. **Scholarships**: Continuously apply for financial aid";
+    } else {
+      // Default response
+      aiResponse = "I can help you with financial advice! Try asking about:\n\n" +
+        "• Salary allocation strategies\n" +
+        "• Saving techniques\n" +
+        "• Investment options\n" +
+        "• Debt management\n" +
+        "• Budget planning\n" +
+        "• Student finance tips\n\n" +
+        "Just enter your monthly salary for a detailed breakdown, or ask any financial question!";
+    }
+    
+    const newAiMessage: Message = {
+      id: Date.now().toString(),
+      text: aiResponse,
+      sender: "ai",
+      timestamp: new Date(),
+    };
+    
+    setMessages((prev) => [...prev, newAiMessage]);
+  };
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      handleSend();
+    }
+  };
+
+  // Custom tooltip for charts
+  const CustomTooltip = ({ active, payload }: any) => {
+    if (active && payload && payload.length) {
+      return (
+        <div className="bg-white p-4 border border-gray-200 shadow-lg rounded-lg">
+          <p className="font-bold text-gray-800">{payload[0].payload.name}</p>
+          <p className="text-gray-600">${payload[0].value.toFixed(2)}</p>
+          <p className="text-gray-500">{payload[0].payload.percentage}% of your salary</p>
+        </div>
+      );
+    }
+    return null;
+  };
+
+  return (
+    <div className="flex flex-col min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4 md:p-8">
+      <div className="max-w-7xl w-full mx-auto flex flex-col h-full">
+        <header className="text-center py-6">
+          <h1 className="text-3xl md:text-4xl font-bold text-gray-800">Financial Advisor Chatbot</h1>
+          <p className="text-gray-600 mt-2">Get personalized financial advice and detailed visual breakdowns</p>
+        </header>
+
+        <Card className="flex-1 flex flex-col shadow-xl rounded-2xl overflow-hidden">
+          <CardHeader className="bg-gradient-to-r from-blue-600 to-indigo-700 text-white">
+            <CardTitle className="flex items-center gap-2">
+              <Avatar className="bg-white/20">
+                <AvatarFallback className="bg-transparent text-white">AI</AvatarFallback>
+              </Avatar>
+              <span>Financial Advisor</span>
+            </CardTitle>
+          </CardHeader>
+          
+          <CardContent className="flex-1 overflow-y-auto p-4 bg-white">
+            <div className="space-y-4">
+              {messages.map((message) => (
+                <div 
+                  key={message.id} 
+                  className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+                >
+                  <div 
+                    className={`max-w-[85%] rounded-2xl px-4 py-3 ${
+                      message.sender === 'user' 
+                        ? 'bg-blue-500 text-white rounded-tr-none' 
+                        : 'bg-gray-100 text-gray-800 rounded-tl-none'
+                    }`}
+                  >
+                    <div className="whitespace-pre-wrap">{message.text}</div>
+                    <div 
+                      className={`text-xs mt-1 ${
+                        message.sender === 'user' ? 'text-blue-100' : 'text-gray-500'
+                      }`}
+                    >
+                      {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </div>
+                  </div>
+                </div>
+              ))}
+              <div ref={messagesEndRef} />
+            </div>
+          </CardContent>
+          
+          <div className="border-t p-4 bg-gray-50">
+            <div className="flex gap-2">
+              <Input
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                onKeyDown={handleKeyPress}
+                placeholder="Enter your salary or ask a financial question..."
+                className="flex-1"
+              />
+              <Button 
+                onClick={handleSend}
+                className="bg-blue-600 hover:bg-blue-700"
+                disabled={!inputValue.trim()}
+              >
+                <Send className="h-4 w-4" />
+                <span className="sr-only">Send</span>
+              </Button>
+            </div>
+            <p className="text-xs text-gray-500 mt-2 text-center">
+              Tip: Enter your monthly salary (e.g., 4500) or ask any financial question
+            </p>
+          </div>
+        </Card>
+        
+        {breakdown && chartData.length > 0 && (
+          <div className="mt-8">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              {/* Pie Chart */}
+              <Card className="shadow-lg">
+                <CardHeader>
+                  <CardTitle className="text-center">Financial Allocation Overview</CardTitle>
+                </CardHeader>
+                <CardContent className="h-80">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={chartData}
+                        cx="50%"
+                        cy="50%"
+                        labelLine={true}
+                        outerRadius={80}
+                        fill="#8884d8"
+                        dataKey="value"
+                        label={({ name, percentage }) => `${name}: ${percentage}%`}
+                      >
+                        {chartData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip content={<CustomTooltip />} />
+                      <Legend />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </CardContent>
+              </Card>
+              
+              {/* Bar Chart */}
+              <Card className="shadow-lg">
+                <CardHeader>
+                  <CardTitle className="text-center">Allocation Amounts</CardTitle>
+                </CardHeader>
+                <CardContent className="h-80">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={chartData}
+                      margin={{ top: 20, right: 30, left: 20, bottom: 60 }}
+                    >
+                      <XAxis 
+                        dataKey="name" 
+                        angle={-45} 
+                        textAnchor="end" 
+                        height={60}
+                        tick={{ fontSize: 12 }}
+                      />
+                      <YAxis 
+                        tickFormatter={(value) => `$${value}`}
+                      />
+                      <Tooltip 
+                        formatter={(value) => [`$${Number(value).toFixed(2)}`, 'Amount']}
+                        labelFormatter={(name) => `Category: ${name}`}
+                      />
+                      <Legend />
+                      <Bar dataKey="value" name="Amount ($)">
+                        {chartData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </CardContent>
+              </Card>
+            </div>
+            
+            {/* Detailed Breakdown Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-8">
+              <Card className="bg-gradient-to-br from-blue-50 to-cyan-50 border-blue-200">
+                <CardContent className="p-4">
+                  <h3 className="font-semibold text-blue-800 flex items-center gap-2">
+                    <span className="bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center">H</span>
+                    Housing
+                  </h3>
+                  <p className="text-2xl font-bold text-blue-700 mt-2">${breakdown.housing.toFixed(2)}</p>
+                  <p className="text-sm text-blue-600 mt-1">25% of your salary</p>
+                  <div className="w-full bg-gray-200 rounded-full h-2 mt-3">
+                    <div 
+                      className="bg-blue-500 h-2 rounded-full" 
+                      style={{ width: '25%' }}
+                    ></div>
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card className="bg-gradient-to-br from-green-50 to-emerald-50 border-green-200">
+                <CardContent className="p-4">
+                  <h3 className="font-semibold text-green-800 flex items-center gap-2">
+                    <span className="bg-green-500 text-white rounded-full w-6 h-6 flex items-center justify-center">E</span>
+                    Essentials
+                  </h3>
+                  <p className="text-2xl font-bold text-green-700 mt-2">${breakdown.essentials.toFixed(2)}</p>
+                  <p className="text-sm text-green-600 mt-1">15% of your salary</p>
+                  <div className="w-full bg-gray-200 rounded-full h-2 mt-3">
+                    <div 
+                      className="bg-green-500 h-2 rounded-full" 
+                      style={{ width: '15%' }}
+                    ></div>
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card className="bg-gradient-to-br from-amber-50 to-orange-50 border-amber-200">
+                <CardContent className="p-4">
+                  <h3 className="font-semibold text-amber-800 flex items-center gap-2">
+                    <span className="bg-amber-500 text-white rounded-full w-6 h-6 flex items-center justify-center">T</span>
+                    Transportation
+                  </h3>
+                  <p className="text-2xl font-bold text-amber-700 mt-2">${breakdown.transportation.toFixed(2)}</p>
+                  <p className="text-sm text-amber-600 mt-1">10% of your salary</p>
+                  <div className="w-full bg-gray-200 rounded-full h-2 mt-3">
+                    <div 
+                      className="bg-amber-500 h-2 rounded-full" 
+                      style={{ width: '10%' }}
+                    ></div>
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card className="bg-gradient-to-br from-red-50 to-rose-50 border-red-200">
+                <CardContent className="p-4">
+                  <h3 className="font-semibold text-red-800 flex items-center gap-2">
+                    <span className="bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center">F</span>
+                    Food
+                  </h3>
+                  <p className="text-2xl font-bold text-red-700 mt-2">${breakdown.food.toFixed(2)}</p>
+                  <p className="text-sm text-red-600 mt-1">10% of your salary</p>
+                  <div className="w-full bg-gray-200 rounded-full h-2 mt-3">
+                    <div 
+                      className="bg-red-500 h-2 rounded-full" 
+                      style={{ width: '10%' }}
+                    ></div>
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card className="bg-gradient-to-br from-purple-50 to-violet-50 border-purple-200">
+                <CardContent className="p-4">
+                  <h3 className="font-semibold text-purple-800 flex items-center gap-2">
+                    <span className="bg-purple-500 text-white rounded-full w-6 h-6 flex items-center justify-center">E</span>
+                    Entertainment
+                  </h3>
+                  <p className="text-2xl font-bold text-purple-700 mt-2">${breakdown.entertainment.toFixed(2)}</p>
+                  <p className="text-sm text-purple-600 mt-1">5% of your salary</p>
+                  <div className="w-full bg-gray-200 rounded-full h-2 mt-3">
+                    <div 
+                      className="bg-purple-500 h-2 rounded-full" 
+                      style={{ width: '5%' }}
+                    ></div>
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card className="bg-gradient-to-br from-teal-50 to-cyan-50 border-teal-200">
+                <CardContent className="p-4">
+                  <h3 className="font-semibold text-teal-800 flex items-center gap-2">
+                    <span className="bg-teal-500 text-white rounded-full w-6 h-6 flex items-center justify-center">S</span>
+                    Savings
+                  </h3>
+                  <p className="text-2xl font-bold text-teal-700 mt-2">${breakdown.savings.toFixed(2)}</p>
+                  <p className="text-sm text-teal-600 mt-1">15% of your salary</p>
+                  <div className="w-full bg-gray-200 rounded-full h-2 mt-3">
+                    <div 
+                      className="bg-teal-500 h-2 rounded-full" 
+                      style={{ width: '15%' }}
+                    ></div>
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card className="bg-gradient-to-br from-indigo-50 to-blue-50 border-indigo-200">
+                <CardContent className="p-4">
+                  <h3 className="font-semibold text-indigo-800 flex items-center gap-2">
+                    <span className="bg-indigo-500 text-white rounded-full w-6 h-6 flex items-center justify-center">I</span>
+                    Investments
+                  </h3>
+                  <p className="text-2xl font-bold text-indigo-700 mt-2">${breakdown.investments.toFixed(2)}</p>
+                  <p className="text-sm text-indigo-600 mt-1">10% of your salary</p>
+                  <div className="w-full bg-gray-200 rounded-full h-2 mt-3">
+                    <div 
+                      className="bg-indigo-500 h-2 rounded-full" 
+                      style={{ width: '10%' }}
+                    ></div>
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card className="bg-gradient-to-br from-pink-50 to-rose-50 border-pink-200">
+                <CardContent className="p-4">
+                  <h3 className="font-semibold text-pink-800 flex items-center gap-2">
+                    <span className="bg-pink-500 text-white rounded-full w-6 h-6 flex items-center justify-center">D</span>
+                    Debt Repayment
+                  </h3>
+                  <p className="text-2xl font-bold text-pink-700 mt-2">${breakdown.debt.toFixed(2)}</p>
+                  <p className="text-sm text-pink-600 mt-1">5% of your salary</p>
+                  <div className="w-full bg-gray-200 rounded-full h-2 mt-3">
+                    <div 
+                      className="bg-pink-500 h-2 rounded-full" 
+                      style={{ width: '5%' }}
+                    ></div>
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card className="bg-gradient-to-br from-yellow-50 to-amber-50 border-yellow-200">
+                <CardContent className="p-4">
+                  <h3 className="font-semibold text-yellow-800 flex items-center gap-2">
+                    <span className="bg-yellow-500 text-white rounded-full w-6 h-6 flex items-center justify-center">E</span>
+                    Education
+                  </h3>
+                  <p className="text-2xl font-bold text-yellow-700 mt-2">${breakdown.education.toFixed(2)}</p>
+                  <p className="text-sm text-yellow-600 mt-1">5% of your salary</p>
+                  <div className="w-full bg-gray-200 rounded-full h-2 mt-3">
+                    <div 
+                      className="bg-yellow-500 h-2 rounded-full" 
+                      style={{ width: '5%' }}
+                    ></div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        )}
+        
+        <footer className="text-center text-gray-600 text-sm py-6">
+          <p>Financial Advisor Chatbot • Ask unlimited financial questions</p>
+        </footer>
+      </div>
+    </div>
+  );
+}
+Share
+Refresh
+Copy
+
+Version 4 of 4
